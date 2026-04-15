@@ -1,0 +1,27 @@
+"""
+Health check routes
+"""
+
+from fastapi import APIRouter
+from datetime import datetime
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "timestamp": datetime.utcnow(),
+        "version": "1.0.0"
+    }
+
+
+@router.get("/ready")
+async def readiness_check():
+    """Readiness check endpoint"""
+    return {
+        "ready": True,
+        "timestamp": datetime.utcnow()
+    }

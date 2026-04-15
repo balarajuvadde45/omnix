@@ -1,0 +1,70 @@
+# Production Requirements - Omnix Agent Advanced
+# Multi-Agent AI Orchestrator with MCP, PostgreSQL, Redis, and Observability
+
+# Core Framework
+fastapi
+uvicorn
+starlette
+
+# Database & ORM
+sqlalchemy
+psycopg2-binary
+alembic
+
+# Data Validation
+pydantic
+pydantic-settings
+
+# AI & LLM
+langchain
+langchain-openai
+langchain-postgres
+langchain-community
+openai
+
+# MCP (Model Context Protocol)
+mcp
+# stdio-mcp-server
+
+# Caching & Redis
+redis
+fakeredis
+
+# Async & Concurrency
+aioredis
+# asyncio-contextmanager
+httpx
+aiohttp
+
+# Observability & Monitoring
+arize
+arize-phoenix
+opentelemetry-api
+opentelemetry-sdk
+# opentelemetry-exporter-trace-jaeger
+# opentelemetry-instrumentation-fastapi
+# opentelemetry-instrumentation-sqlalchemy
+# opentelemetry-instrumentation-redis
+
+# Logging & Debugging
+# python-json-logger
+# loguru
+structlog
+
+# Environment & Config
+python-dotenv
+python-multipart
+
+# Utilities
+tenacity
+pydantic-core
+pytz
+tzdata
+
+# Development
+pytest
+pytest-asyncio
+pytest-cov
+black
+ruff
+mypy

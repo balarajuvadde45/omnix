@@ -1,0 +1,70 @@
+# Production Requirements - Omnix Agent Advanced
+# Multi-Agent AI Orchestrator with MCP, PostgreSQL, Redis, and Observability
+
+# Core Framework
+fastapi==0.104.1
+uvicorn==0.24.0
+starlette==0.27.0
+
+# Database & ORM
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+alembic==1.12.1
+
+# Data Validation
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# AI & LLM
+langchain==0.1.9
+langchain-openai==0.1.0
+langchain-postgres==0.0.10
+langchain-community==0.0.24
+openai==1.3.8
+
+# MCP (Model Context Protocol)
+mcp==0.5.0
+stdio-mcp-server==0.1.0
+
+# Caching & Redis
+redis==5.0.1
+fakeredis==2.20.0
+
+# Async & Concurrency
+aioredis==2.0.1
+asyncio-contextmanager==1.0.0
+httpx==0.25.2
+aiohttp==3.9.1
+
+# Observability & Monitoring
+arize==7.19.0
+arize-phoenix==0.15.0
+opentelemetry-api==1.21.0
+opentelemetry-sdk==1.21.0
+opentelemetry-exporter-trace-jaeger==1.21.0
+opentelemetry-instrumentation-fastapi==0.42b0
+opentelemetry-instrumentation-sqlalchemy==0.42b0
+opentelemetry-instrumentation-redis==0.42b0
+
+# Logging & Debugging
+python-json-logger==2.0.7
+loguru==0.7.2
+structlog==23.3.0
+
+# Environment & Config
+python-dotenv==1.0.0
+python-multipart==0.0.6
+
+# Utilities
+tenacity==8.2.3
+pydantic-core==2.14.5
+pytz==2023.3
+tzdata==2023.3
+
+# Development
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+black==23.12.1
+ruff==0.1.9
+mypy==1.7.1
