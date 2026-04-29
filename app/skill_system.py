@@ -1,6 +1,6 @@
 """
 SKILL.md Standard Implementation
-Based on Agent Zero's skill system
+Omnix skill system
 
 Features:
 - SKILL.md standard support

@@ -31,7 +31,7 @@ class RedisCache:
             self.redis_client.ping()
             logger.info("✅ Connected to Redis")
         except Exception as e:
-            logger.error(f"❌ Failed to connect to Redis: {e}")
+            logger.warning(f"Redis unavailable; continuing without cache: {e}")
             self.redis_client = None
     
     def set_memory(self, user_id: int, memory_type: str, data: Any, ttl: Optional[int] = None) -> bool:

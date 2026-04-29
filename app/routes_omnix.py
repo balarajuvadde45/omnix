@@ -335,7 +335,7 @@ async def system_info() -> Dict[str, Any]:
                 "version": "2.0.0",
                 "description": "Multi-agent orchestration with advanced memory, skills, and extensions",
                 "components": {
-                    "agent_core": "God-level agent loop with dirty JSON parsing",
+                    "agent_core": "Omnix single-agent orchestration loop",
                     "memory": "Three-tier with intelligent compression",
                     "skills": "SKILL.md standard implementation",
                     "extensions": "Customization hook system",

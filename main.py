@@ -4,9 +4,11 @@ Universal AI Assistant for local development
 """
 
 from fastapi import FastAPI, Request
+from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from contextlib import asynccontextmanager
 import os
 from app.config import settings
@@ -123,7 +125,7 @@ app.include_router(api_router)
 async def health_check():
     """Check API health"""
     return {
-        "status": "🟢 healthy",
+        "status": "healthy",
         "app": settings.APP_NAME,
         "timestamp": datetime.utcnow().isoformat()
     }
@@ -135,12 +137,12 @@ async def readiness_check():
     """Check if API is ready"""
     try:
         db = SessionLocal()
-        db.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
         db.close()
         return {"ready": True}
     except Exception as e:
         logger.error(f"Readiness check failed: {e}")
-        return {"ready": False, "error": str(e)}, 503
+        raise HTTPException(status_code=503, detail={"ready": False, "error": str(e)})
 
 
 # Mount static files (Chat UI) - MUST be after all routes

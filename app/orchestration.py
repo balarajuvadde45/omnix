@@ -1,34 +1,23 @@
-"""
-Agent Orchestration System - Central command for God-level capabilities
+"""Omnix-only orchestration layer."""
 
-This is the heart of the system that orchestrates all agents, tools, memory, 
-and capabilities to deliver superior user experiences.
-"""
+from __future__ import annotations
 
 import logging
-import asyncio
-from typing import Dict, List, Any, Optional
 from datetime import datetime
 from enum import Enum
-import json
+from typing import Any, Dict, List, Optional
 
-from app.agents import (
-    Agent,
-    MemoryAgent,
-    ToolAgent,
-    DecisionAgent,
-    get_agent,
-)
-from app.state_manager import get_state_manager, UserState
-from app.tools import get_tool_manager, RealTimeToolManager
+from app.agents import get_omnix_agent
 from app.memory_system import get_memory_system
-from app.llm_integration import get_llm_client
+from app.state_manager import UserState, get_state_manager
+from app.tools import get_tool_manager
 
 logger = logging.getLogger(__name__)
 
 
 class OrchestrationMode(Enum):
-    """Orchestration modes"""
+    """Execution modes retained for API compatibility."""
+
     SEQUENTIAL = "sequential"
     PARALLEL = "parallel"
     INTELLIGENT = "intelligent"
@@ -36,331 +25,129 @@ class OrchestrationMode(Enum):
 
 
 class AgentOrchestrator:
-    """Orchestrate multiple agents to achieve complex goals"""
-    
+    """Single-agent orchestrator backed by OmnixAgent."""
+
     def __init__(self):
         self.state_manager = get_state_manager()
-        self.tool_manager = get_tool_manager()
         self.memory_system = get_memory_system()
-        self.llm_client = get_llm_client()
-        
-        self.agents: Dict[str, Agent] = {}
-        self.execution_queue: List[Dict] = []
-        self.execution_history: List[Dict] = []
-        
-        self._initialize_agents()
-        logger.info("✅ Agent Orchestrator initialized")
-    
-    def _initialize_agents(self):
-        """Initialize all agents"""
-        self.agents = {
-            "memory": get_agent("memory"),
-            "tool": get_agent("tool"),
-            "decision": get_agent("decision"),
-        }
-        logger.info(f"✅ Initialized {len(self.agents)} agents")
-    
+        self.tool_manager = get_tool_manager()
+        self.agent = get_omnix_agent()
+        self.execution_history: List[Dict[str, Any]] = []
+        logger.info("Omnix single-agent orchestrator initialized")
+
     async def orchestrate(
         self,
         user_request: str,
         user_id: int,
-        mode: OrchestrationMode = OrchestrationMode.INTELLIGENT,
+        mode: OrchestrationMode | str = OrchestrationMode.INTELLIGENT,
     ) -> Dict[str, Any]:
-        """Main orchestration function"""
-        
-        logger.info(f"🎯 Starting orchestration for user {user_id}")
-        
-        # Get or create user state
+        """Run analysis + OmnixAgent response generation + state persistence."""
+
+        mode_value = self._normalize_mode(mode)
         state = self.state_manager.get_user_state(user_id)
-        
-        # Analyze request
         analysis = await self._analyze_request(user_request, user_id)
-        
-        # Make decision
-        plan = await self._make_decision(analysis, state)
-        
-        # Execute plan
-        result = await self._execute_plan(plan, analysis, state, mode)
-        
-        # Update state and memory
+        history = await self.memory_system.get_history(user_id, limit=10)
+
+        agent_result = await self.agent.handle_conversation(
+            user_id=user_id,
+            message=user_request,
+            conversation_history=history,
+        )
+
+        result = {
+            "mode": mode_value,
+            "analysis": analysis,
+            "agent_result": agent_result,
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+
         await self._update_state(result, state, user_id)
-        
+        self.execution_history.append(result)
         return result
-    
+
     async def _analyze_request(self, request: str, user_id: int) -> Dict[str, Any]:
-        """Analyze user request"""
-        
-        logger.info(f"📊 Analyzing request: {request[:100]}...")
-        
-        # Use memory agent to understand context
-        memory_agent = self.agents["memory"]
-        context = await memory_agent.retrieve_context(request, user_id)
-        
-        # Use tool agent to identify tools
-        tool_agent = self.agents["tool"]
-        tools = await tool_agent.identify_tools(request)
-        
-        analysis = {
+        """Lightweight intent and tool recommendation analysis."""
+
+        recommended_tools = self._recommend_tools(request)
+        intent = self._detect_intent(request)
+        return {
+            "user_id": user_id,
             "request": request,
-            "context": context,
-            "tools": tools,
+            "intent": intent,
+            "recommended_tools": recommended_tools,
+            "tool_count": len(recommended_tools),
             "timestamp": datetime.utcnow().isoformat(),
         }
-        
-        logger.info(f"✅ Request analyzed. Tools identified: {len(tools)}")
-        return analysis
-    
-    async def _make_decision(self, analysis: Dict, state: UserState) -> Dict[str, Any]:
-        """Make decision about what to do"""
-        
-        logger.info("🤔 Making decision...")
-        
-        decision_agent = self.agents["decision"]
-        
-        decision = await decision_agent.decide(
-            analysis=analysis,
-            user_state=state,
-            available_tools=self.tool_manager.discover_tools(),
-        )
-        
-        logger.info(f"✅ Decision made: {decision.get('action')}")
-        return decision
-    
-    async def _execute_plan(
-        self,
-        plan: Dict[str, Any],
-        analysis: Dict[str, Any],
-        state: UserState,
-        mode: OrchestrationMode,
-    ) -> Dict[str, Any]:
-        """Execute the plan"""
-        
-        logger.info(f"⚙️ Executing plan in {mode.value} mode")
-        
-        if mode == OrchestrationMode.SEQUENTIAL:
-            return await self._execute_sequential(plan, analysis, state)
-        elif mode == OrchestrationMode.PARALLEL:
-            return await self._execute_parallel(plan, analysis, state)
-        elif mode == OrchestrationMode.REALTIME:
-            return await self._execute_realtime(plan, analysis, state)
-        else:  # INTELLIGENT
-            return await self._execute_intelligent(plan, analysis, state)
-    
-    async def _execute_sequential(
-        self,
-        plan: Dict[str, Any],
-        analysis: Dict[str, Any],
-        state: UserState,
-    ) -> Dict[str, Any]:
-        """Execute plan sequentially"""
-        
-        logger.info("Running plan sequentially...")
-        
-        steps = plan.get("steps", [])
-        results = []
-        
-        for step in steps:
-            logger.info(f"Executing step: {step.get('name')}")
-            
-            if step["type"] == "tool":
-                result = await self.tool_manager.run_tool(
-                    step.get("tool_name"),
-                    step.get("params", {}),
-                )
-            else:
-                result = {"status": "skipped"}
-            
-            results.append(result)
-        
-        return {
-            "plan": plan,
-            "results": results,
-            "mode": "sequential",
-            "timestamp": datetime.utcnow().isoformat(),
-        }
-    
-    async def _execute_parallel(
-        self,
-        plan: Dict[str, Any],
-        analysis: Dict[str, Any],
-        state: UserState,
-    ) -> Dict[str, Any]:
-        """Execute plan with parallel tasks"""
-        
-        logger.info("Running plan with parallel execution...")
-        
-        steps = plan.get("steps", [])
-        
-        # Group parallelizable steps
-        tasks = []
-        
-        for step in steps:
-            if step.get("parallelizable", False):
-                task = asyncio.create_task(
-                    self.tool_manager.run_tool(
-                        step.get("tool_name"),
-                        step.get("params", {}),
-                    )
-                )
-                tasks.append(task)
-        
-        # Execute parallel
-        if tasks:
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-        else:
-            results = []
-        
-        return {
-            "plan": plan,
-            "results": results,
-            "mode": "parallel",
-            "timestamp": datetime.utcnow().isoformat(),
-        }
-    
-    async def _execute_realtime(
-        self,
-        plan: Dict[str, Any],
-        analysis: Dict[str, Any],
-        state: UserState,
-    ) -> Dict[str, Any]:
-        """Execute plan in real-time"""
-        
-        logger.info("Running plan in real-time mode...")
-        
-        # This is for streaming/immediate responses
-        steps = plan.get("steps", [])
-        
-        partial_results = []
-        
-        for step in steps:
-            logger.info(f"Real-time executing: {step.get('name')}")
-            
-            result = await self.tool_manager.run_tool(
-                step.get("tool_name"),
-                step.get("params", {}),
-            )
-            
-            partial_results.append(result)
-            
-            # Could stream results here
-        
-        return {
-            "plan": plan,
-            "results": partial_results,
-            "mode": "realtime",
-            "timestamp": datetime.utcnow().isoformat(),
-        }
-    
-    async def _execute_intelligent(
-        self,
-        plan: Dict[str, Any],
-        analysis: Dict[str, Any],
-        state: UserState,
-    ) -> Dict[str, Any]:
-        """Execute plan intelligently - choose best method per step"""
-        
-        logger.info("Running plan with intelligent execution...")
-        
-        steps = plan.get("steps", [])
-        results = []
-        
-        # Analyze which steps can be parallel
-        parallel_groups = self._group_parallelizable_steps(steps)
-        
-        for group in parallel_groups:
-            if len(group) > 1:
-                # Execute parallel
-                tasks = [
-                    self.tool_manager.run_tool(step.get("tool_name"), step.get("params", {}))
-                    for step in group
-                ]
-                group_results = await asyncio.gather(*tasks, return_exceptions=True)
-                results.extend(group_results)
-            else:
-                # Execute sequential
-                step = group[0]
-                result = await self.tool_manager.run_tool(
-                    step.get("tool_name"),
-                    step.get("params", {}),
-                )
-                results.append(result)
-        
-        return {
-            "plan": plan,
-            "results": results,
-            "mode": "intelligent",
-            "timestamp": datetime.utcnow().isoformat(),
-        }
-    
-    def _group_parallelizable_steps(self, steps: List[Dict]) -> List[List[Dict]]:
-        """Group steps by parallelizability"""
-        
-        groups = []
-        current_group = []
-        
-        for step in steps:
-            if step.get("parallelizable", False):
-                current_group.append(step)
-            else:
-                if current_group:
-                    groups.append(current_group)
-                    current_group = []
-                groups.append([step])
-        
-        if current_group:
-            groups.append(current_group)
-        
-        return groups
-    
-    async def _update_state(self, result: Dict, state: UserState, user_id: int) -> None:
-        """Update state and memory"""
-        
-        # Store in memory
-        await self.memory_system.store(
-            user_id,
-            f"execution_{datetime.utcnow().timestamp()}",
-            result,
-        )
-        
-        # Update user state
-        state.last_action = result.get("plan", {}).get("action")
+
+    def _detect_intent(self, request: str) -> str:
+        text = request.lower()
+        if any(k in text for k in ("repair", "fix", "broken", "not working")):
+            return "service_assistance"
+        if any(k in text for k in ("book", "appointment", "schedule", "reserve")):
+            return "booking"
+        if any(k in text for k in ("pay", "payment", "charge")):
+            return "payment"
+        if any(k in text for k in ("find", "search", "nearby", "where")):
+            return "discovery"
+        return "general_assistance"
+
+    def _recommend_tools(self, request: str) -> List[str]:
+        text = request.lower()
+        tools: List[str] = []
+        if any(k in text for k in ("find", "search", "nearby", "where", "repair", "shop")):
+            tools.extend(["search_services", "get_location"])
+        if any(k in text for k in ("book", "appointment", "schedule", "visit")):
+            tools.append("book_service")
+        if any(k in text for k in ("call", "phone", "contact")):
+            tools.append("make_call")
+        if any(k in text for k in ("message", "sms", "text", "notify")):
+            tools.append("send_message")
+        if any(k in text for k in ("pay", "payment", "charge")):
+            tools.append("process_payment")
+        if not tools:
+            tools.append("web_search")
+
+        seen = set()
+        ordered = []
+        for item in tools:
+            if item not in seen:
+                ordered.append(item)
+                seen.add(item)
+        return ordered
+
+    def _normalize_mode(self, mode: OrchestrationMode | str) -> str:
+        if isinstance(mode, OrchestrationMode):
+            return mode.value
+        text = str(mode).lower()
+        if text in {m.value for m in OrchestrationMode}:
+            return text
+        return OrchestrationMode.INTELLIGENT.value
+
+    async def _update_state(self, result: Dict[str, Any], state: UserState, user_id: int) -> None:
+        state.last_action = result.get("analysis", {}).get("intent")
         state.last_execution = datetime.utcnow()
-        
         self.state_manager.update_user_state(user_id, state)
-        
-        logger.info("✅ State updated")
+        await self.memory_system.store(user_id, f"execution_{datetime.utcnow().timestamp()}", result)
+
+    def get_status(self) -> Dict[str, Any]:
+        return {
+            "orchestrator_ready": True,
+            "execution_count": len(self.execution_history),
+            "timestamp": datetime.utcnow().isoformat(),
+        }
 
 
 class MultiAgentController:
-    """Control multiple agent orchestrators"""
-    
+    """Compatibility wrapper retained for existing imports."""
+
     def __init__(self):
         self.orchestrator = AgentOrchestrator()
-        self.active_sessions: Dict[int, Dict] = {}
-    
-    async def handle_request(
-        self,
-        user_id: int,
-        request: str,
-        mode: str = "intelligent",
-    ) -> Dict[str, Any]:
-        """Handle user request"""
-        
-        logger.info(f"🚀 Handling request for user {user_id}")
-        
-        # Parse mode
-        try:
-            mode_enum = OrchestrationMode[mode.upper()]
-        except KeyError:
-            mode_enum = OrchestrationMode.INTELLIGENT
-        
-        # Orchestrate
-        result = await self.orchestrator.orchestrate(request, user_id, mode_enum)
-        
-        return result
-    
+        self.active_sessions: Dict[int, Dict[str, Any]] = {}
+
+    async def handle_request(self, user_id: int, request: str, mode: str = "intelligent") -> Dict[str, Any]:
+        return await self.orchestrator.orchestrate(request, user_id, mode)
+
     def get_status(self) -> Dict[str, Any]:
-        """Get system status"""
         return {
             "orchestrator_ready": True,
             "active_sessions": len(self.active_sessions),
@@ -368,13 +155,11 @@ class MultiAgentController:
         }
 
 
-# Global orchestrator instance
 _orchestrator: Optional[AgentOrchestrator] = None
 _controller: Optional[MultiAgentController] = None
 
 
 def get_orchestrator() -> AgentOrchestrator:
-    """Get or create orchestrator"""
     global _orchestrator
     if _orchestrator is None:
         _orchestrator = AgentOrchestrator()
@@ -382,7 +167,6 @@ def get_orchestrator() -> AgentOrchestrator:
 
 
 def get_controller() -> MultiAgentController:
-    """Get or create controller"""
     global _controller
     if _controller is None:
         _controller = MultiAgentController()

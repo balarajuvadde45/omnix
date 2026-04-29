@@ -75,11 +75,12 @@ class MCPToolRegistry:
                 "type": "object",
                 "properties": {
                     "service_name": {"type": "string"},
+                    "phone": {"type": "string", "description": "Service provider phone number"},
                     "date": {"type": "string", "description": "YYYY-MM-DD format"},
                     "time": {"type": "string", "description": "HH:MM 24-hour format"},
                     "duration_minutes": {"type": "integer"},
                 },
-                "required": ["service_name", "date", "time"],
+                "required": ["service_name", "phone", "date", "time"],
             },
             tool_prompt="""You are a booking specialist. When booking:
 1. Collect all necessary details
@@ -113,6 +114,26 @@ class MCPToolRegistry:
         
         # Communication Tool
         self.register_tool(MCPToolDefinition(
+            name="make_call",
+            description="Call a service provider or contact",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "phone_number": {"type": "string"},
+                    "message": {"type": "string", "description": "What the assistant should say during the call"},
+                    "callback_url": {"type": "string"},
+                },
+                "required": ["phone_number", "message"],
+            },
+            tool_prompt="""You are a calling specialist. When calling:
+1. State the user's issue clearly
+2. Ask availability and price/visit details
+3. Capture the agreed time or next action
+4. Return the call status and useful summary""",
+        ))
+
+        # Communication Tool
+        self.register_tool(MCPToolDefinition(
             name="send_message",
             description="Send SMS, email, or notifications",
             input_schema={
@@ -120,7 +141,7 @@ class MCPToolRegistry:
                 "properties": {
                     "recipient": {"type": "string"},
                     "message": {"type": "string"},
-                    "type": {"type": "string", "enum": ["sms", "email", "notification"]},
+                    "message_type": {"type": "string", "enum": ["sms", "email", "notification"]},
                 },
                 "required": ["recipient", "message"],
             },
@@ -179,6 +200,7 @@ class MCPToolRegistry:
             input_schema={
                 "type": "object",
                 "properties": {
+                    "user_id": {"type": "integer"},
                     "service_type": {"type": "string"},
                     "include_reviews": {"type": "boolean"},
                 },
@@ -233,6 +255,25 @@ class MCPToolRegistry:
         
         # Email AI Tool
         self.register_tool(MCPToolDefinition(
+            name="order_food",
+            description="Order food from a restaurant",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "restaurant": {"type": "string"},
+                    "items": {"type": "array", "items": {"type": "string"}},
+                    "delivery_address": {"type": "string"},
+                },
+                "required": ["restaurant", "items", "delivery_address"],
+            },
+            tool_prompt="""You are a food ordering specialist. When ordering food:
+1. Confirm restaurant, items, address, and timing
+2. Place the order only after details are clear
+3. Return order status and delivery estimate""",
+        ))
+
+        # Email AI Tool
+        self.register_tool(MCPToolDefinition(
             name="send_email_ai",
             description="Generate and send professional emails",
             input_schema={
@@ -284,6 +325,23 @@ class MCPToolRegistry:
         tool = self.tools.get(tool_name)
         return tool.tool_prompt if tool else None
 
+    def build_tools_prompt(self) -> str:
+        """Build a compact tool catalog for the agent prompt."""
+        lines = ["Available MCP tools:"]
+        for tool in self.tools.values():
+            lines.append(
+                json.dumps(
+                    {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "input_schema": tool.input_schema,
+                        "tool_prompt": tool.tool_prompt,
+                    },
+                    ensure_ascii=True,
+                )
+            )
+        return "\n".join(lines)
+
 
 class MCPServer:
     """MCP Server for real-time tool orchestration"""
@@ -296,6 +354,10 @@ class MCPServer:
     def discover_tools(self) -> List[Dict]:
         """Discover available tools"""
         return self.registry.list_tools()
+
+    def build_tools_prompt(self) -> str:
+        """Build prompt text describing registered MCP tools."""
+        return self.registry.build_tools_prompt()
     
     def get_tool_for_task(self, task_description: str) -> Optional[str]:
         """Determine which tool to use for a task"""

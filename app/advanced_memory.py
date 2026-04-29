@@ -1,6 +1,6 @@
 """
 Advanced Memory System with Intelligent Compression
-Based on Agent Zero's three-tier architecture
+Omnix three-tier architecture
 
 Features:
 - Multi-tier memory (short-term, long-term, episodic)

@@ -19,10 +19,11 @@ import asyncio
 from app.config import get_settings
 from app.routes_omnix import router as omnix_router
 from app.tools import get_tool_manager
-from app.advanced_memory import get_advanced_memory_system
+from app.memory_advanced import get_memory_system
 from app.state_manager import get_state_manager
 from app.mcp_server import get_mcp_server
 from app.god_level_omnix import get_omnix_system, initialize_omnix_system
+from app.orchestration import get_orchestrator, get_controller
 
 # Configure logging
 logging.basicConfig(
@@ -163,35 +164,11 @@ async def status():
         return {"status": "error", "error": str(e)}
 
 
-# Startup event
-@app.on_event("startup")
-async def startup_event():
-    """Run on startup"""
-    logger.info("🚀 Omnix God-Level Platform starting up...")
-    
-    try:
-        # Initialize god-level system
-        logger.info("✅ Initializing God-Level System...")
-        await initialize_omnix_system()
-        logger.info("✅ God-Level System ready!")
-        
-    except Exception as e:
-        logger.error(f"Startup error: {e}")
-        raise
-
-
-# Shutdown event
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Run on shutdown"""
-    logger.info("🛑 Omnix Agent Platform shutting down...")
-
-
 if __name__ == "__main__":
     import uvicorn
     
     uvicorn.run(
-        "main:app",
+        "app.main:app",
         host=settings.HOST,
         port=settings.PORT,
         reload=settings.DEBUG,

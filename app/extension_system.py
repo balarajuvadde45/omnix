@@ -1,6 +1,6 @@
 """
 Advanced Plugin & Extension System
-Based on Agent Zero's extensibility patterns
+Omnix extensibility patterns
 
 Features:
 - Extension hooks for customization
