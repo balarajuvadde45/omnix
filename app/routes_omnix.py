@@ -333,9 +333,9 @@ async def system_info() -> Dict[str, Any]:
             data={
                 "system_name": "Omnix God-Level Agent Platform",
                 "version": "2.0.0",
-                "description": "Multi-agent orchestration with advanced memory, skills, and extensions",
+                "description": "Single Omnix realtime agent with advanced memory, skills, and extensions",
                 "components": {
-                    "agent_core": "Omnix single-agent orchestration loop",
+                    "agent": "Omnix realtime JSON tool loop",
                     "memory": "Three-tier with intelligent compression",
                     "skills": "SKILL.md standard implementation",
                     "extensions": "Customization hook system",

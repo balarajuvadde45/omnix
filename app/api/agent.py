@@ -74,7 +74,12 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db)):
         ).order_by(MessageModel.created_at).all()
         
         history = [
-            {"role": m.role, "content": m.content}
+            {
+                "role": m.role,
+                "content": m.content,
+                "meta": m.meta or {},
+                "tools_used": m.tools_used or [],
+            }
             for m in messages
         ]
         
@@ -105,7 +110,12 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db)):
             conversation_id=conversation_id,
             role="assistant",
             content=result["response"],
-            tools_used=result.get("tools_used", [])
+            tools_used=result.get("tools_used", []),
+            meta={
+                "next_steps": result.get("next_steps", []),
+                "tool_results": result.get("tool_results", []),
+                "resolved_message": result.get("resolved_message"),
+            },
         )
         db.add(assistant_msg)
         db.commit()

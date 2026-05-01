@@ -39,7 +39,7 @@ class MemoryRecord:
     embedding: Optional[List[float]] = None
     
     def to_dict(self) -> Dict:
-        return {
+        data = {
             "id": self.id,
             "user_id": self.user_id,
             "content": self.content,
@@ -48,7 +48,21 @@ class MemoryRecord:
             "timestamp": self.timestamp.isoformat(),
             "tokens": self.tokens,
             "tags": self.tags,
+            "metadata": self.metadata,
         }
+        try:
+            parsed = json.loads(self.content)
+            if isinstance(parsed, dict):
+                for key in ("role", "next_steps", "tools_used"):
+                    if key in parsed:
+                        data[key] = parsed[key]
+                if "content" in parsed:
+                    data["content"] = parsed["content"]
+                elif "response" in parsed:
+                    data["content"] = parsed["response"]
+        except (TypeError, json.JSONDecodeError):
+            pass
+        return data
 
 
 class MemoryBulk:
@@ -216,7 +230,9 @@ class AdvancedMemorySystem:
             if keyword in text_lower:
                 tags.append(keyword)
         
-        return tags[:5]  # Limit to 5 tags    def _calculate_relevance(self, query: str, record: MemoryRecord) -> float:
+        return tags[:5]  # Limit to 5 tags
+
+    def _calculate_relevance(self, query: str, record: MemoryRecord) -> float:
         """Calculate relevance of record to query"""
         query_lower = query.lower()
         record_content_lower = record.content.lower()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import json
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -67,21 +68,22 @@ class GodLevelOmnixSystem:
             await trigger_hook(ExtensionHook.REQUEST_START, "omnix-agent", user_id, {"request": request})
 
             memory_context = await self.memory_system.query(user_id, request)
-            conversation_history = await self.memory_system.get_history(user_id, limit=10)
+            raw_history = await self.memory_system.get_history(user_id, limit=20)
+            conversation_history = self._coerce_conversation_history(raw_history)
             skills_context = self.skill_loader.get_skills_for_agent(user_id, request)
 
-            enhanced_request = request
             if memory_context:
-                enhanced_request = f"{memory_context}\n\n{enhanced_request}"
+                conversation_history.append({"role": "system", "content": memory_context})
             if skills_context:
-                enhanced_request = f"{enhanced_request}\n\n{skills_context}"
+                conversation_history.append({"role": "system", "content": skills_context})
 
             result = await self.agent.handle_conversation(
                 user_id=user_id,
-                message=enhanced_request,
+                message=request,
                 conversation_history=conversation_history,
             )
 
+            await self._store_conversation_turn(user_id, session_id, request, result)
             await self.memory_system.store(user_id, f"result_{session_id}", result)
             self.agent_runs[user_id] = self.agent_runs.get(user_id, 0) + 1
 
@@ -159,6 +161,66 @@ class GodLevelOmnixSystem:
         state = self.state_manager.get_user_state(user_id)
         state.context["latest_intervention"] = message
         self.state_manager.update_user_state(user_id, state)
+
+    def _coerce_conversation_history(self, raw_history: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Convert memory records into role/content messages for the agent prompt."""
+        history: List[Dict[str, Any]] = []
+        for item in reversed(raw_history):
+            role = item.get("role")
+            content = item.get("content")
+
+            if not role and isinstance(content, str):
+                try:
+                    parsed = json.loads(content)
+                    if isinstance(parsed, dict):
+                        role = parsed.get("role")
+                        content = parsed.get("content") or parsed.get("response")
+                        item = {**item, **parsed}
+                except json.JSONDecodeError:
+                    pass
+
+            if role not in {"user", "assistant", "system"} or not content:
+                continue
+
+            entry: Dict[str, Any] = {
+                "role": role,
+                "content": str(content),
+            }
+            if item.get("next_steps"):
+                entry["next_steps"] = item["next_steps"]
+            if item.get("tools_used"):
+                entry["tools_used"] = item["tools_used"]
+            history.append(entry)
+
+        return history[-10:]
+
+    async def _store_conversation_turn(
+        self,
+        user_id: int,
+        session_id: str,
+        request: str,
+        result: Dict[str, Any],
+    ) -> None:
+        await self.memory_system.store(
+            user_id,
+            f"conversation_{session_id}_user",
+            {
+                "type": "conversation_turn",
+                "role": "user",
+                "content": request,
+            },
+        )
+        await self.memory_system.store(
+            user_id,
+            f"conversation_{session_id}_assistant",
+            {
+                "type": "conversation_turn",
+                "role": "assistant",
+                "content": result.get("response", ""),
+                "next_steps": result.get("next_steps", []),
+                "tools_used": result.get("tools_used", []),
+            },
+        )
 
 
 _omnix_system: Optional[GodLevelOmnixSystem] = None

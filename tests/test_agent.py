@@ -90,7 +90,7 @@ async def test_agent_executes_llm_selected_tool(agent):
     )
 
     result = await agent.process_request(
-        "Connect me to a TV repair guy",
+        "Find a TV repair shop",
         conversation_history=[],
         context={"user_id": 1},
     )
@@ -128,6 +128,14 @@ async def test_agent_enforces_nearby_service_tool_steps(agent):
                 "response": "I found a nearby TV repair service.",
                 "next_steps": ["Call the repair service"],
             },
+            {
+                "thought": "Book the service.",
+                "action": "respond",
+                "tool_name": None,
+                "tool_args": {},
+                "response": "I can book the slot.",
+                "next_steps": [],
+            },
         ]
     )
 
@@ -138,4 +146,63 @@ async def test_agent_enforces_nearby_service_tool_steps(agent):
     )
 
     assert result["success"] is True
-    assert result["tools_used"] == ["get_location", "search_services"]
+    assert result["tools_used"] == ["get_location", "search_services", "make_call", "book_service"]
+
+
+@pytest.mark.asyncio
+async def test_agent_resolves_option_one_from_conversation_history(agent):
+    agent.llm = FakeLLM(
+        [
+            {
+                "thought": "The user selected the service option.",
+                "action": "respond",
+                "tool_name": None,
+                "tool_args": {},
+                "response": "Let me help with that.",
+                "next_steps": [],
+            },
+            {
+                "thought": "Search after location.",
+                "action": "respond",
+                "tool_name": None,
+                "tool_args": {},
+                "response": "Searching now.",
+                "next_steps": [],
+            },
+            {
+                "thought": "Call the provider.",
+                "action": "respond",
+                "tool_name": None,
+                "tool_args": {},
+                "response": "Calling now.",
+                "next_steps": [],
+            },
+            {
+                "thought": "Book the slot.",
+                "action": "respond",
+                "tool_name": None,
+                "tool_args": {},
+                "response": "Booking now.",
+                "next_steps": [],
+            },
+        ]
+    )
+
+    result = await agent.process_request(
+        "1",
+        conversation_history=[
+            {
+                "role": "assistant",
+                "content": "I can help arrange a repair visit.",
+                "next_steps": [
+                    "Connect me to a nearby TV repair technician and schedule a visit.",
+                    "Walk me through troubleshooting step by step.",
+                ],
+            }
+        ],
+        context={"user_id": 1},
+    )
+
+    assert result["success"] is True
+    assert result["resolved_message"].startswith("The user selected option 1")
+    assert result["tools_used"] == ["get_location", "search_services", "make_call", "book_service"]
